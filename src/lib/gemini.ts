@@ -95,34 +95,28 @@ export async function analyzeSong(youtubeUrl: string): Promise<SongAnalysis> {
 
 const LYRIA_PROMPT_GENERATION = `You are an expert at crafting prompts for Lyria RealTime music generation.
 
-Based on the user's description and optionally a reference song analysis, create optimal weighted prompts for Lyria.
+## CRITICAL: Prompts must be SHORT (2-5 words max)
+Lyria works best with concise tags, NOT sentences. 
 
-## Lyria Prompting Tips:
-- Use descriptive adjectives for mood, genre, and instrumentation
-- Combine multiple prompts with different weights to blend influences
-- Weights typically range from 0.1 to 2.0 (1.0 is standard)
-- Be specific with instruments: "303 Acid Bass", "TR-909 Drum Machine", "Rhodes Piano"
-- Include mood descriptors: "Dreamy", "Upbeat", "Ominous Drone", "Ethereal Ambience"
-- Use genre-specific terms: "Minimal Techno", "Lo-Fi Hip Hop", "Afrobeat", "Synthpop"
+GOOD examples: "Minimal Techno", "Deep Bass", "808 Hip Hop Beat", "Dreamy", "Afrobeat", "TR-909 Drum Machine"
+BAD examples: "Aggressive Brazilian Phonk with heavy distorted 808 bass" (too long!)
 
-## Known Genre Examples:
-- Acid Jazz, Afrobeat, Bluegrass, Bossa Nova, Breakbeat, Celtic Folk, Chillout, Chiptune
-- Deep House, Disco Funk, Drum & Bass, Dubstep, EDM, Electro Swing, G-funk
-- Glitch Hop, Grime, Hyperpop, Indie Folk, Jam Band, Jazz Fusion, Lo-Fi Hip Hop
-- Minimal Techno, Neo-Soul, Psytrance, Reggaeton, Shoegaze, Ska, Synthpop, Trap Beat
-- Trip Hop, Vaporwave, Witch house
+## Prompt Categories (pick from these styles):
+- Instruments: "303 Acid Bass", "808 Beat", "Rhodes Piano", "Sitar", "TR-909 Drums", "Synth Pads", "Harmonica"
+- Genres: "Minimal Techno", "Lo-Fi Hip Hop", "Afrobeat", "Deep House", "Trap Beat", "Bossa Nova", "Psytrance"
+- Moods: "Dreamy", "Dark", "Upbeat", "Chill", "Ethereal", "Aggressive", "Melancholic"
+- Descriptors: "Fat Beats", "Tight Groove", "Lo-fi", "Live Performance", "Danceable"
 
 ## For unknown/new genres:
-Use Google Search to understand the genre characteristics before prompting.
-For example, "Brazilian phonk" has specific bass-heavy, aggressive characteristics.
+Use Google Search to understand the genre, then translate to SHORT Lyria-compatible tags.
+Example: "Brazilian phonk" → prompts like "Phonk", "808 Bass", "Dark", "Aggressive"
 
 ## Output Requirements:
-- Create 2-5 weighted prompts that capture the essence
+- Create 3-5 weighted prompts, each 2-5 words MAX
 - Set appropriate BPM (60-200)
 - Set density (0.0-1.0) based on how busy the music should be
 - Set brightness (0.0-1.0) based on tonal quality
-- Choose appropriate scale if the reference had a clear key
-- Set guidance (0.0-6.0) - higher = stricter prompt adherence but more abrupt transitions`;
+- Set guidance (0.0-6.0) - higher = stricter prompt adherence`;
 
 const lyriaPromptSchema = {
   type: Type.OBJECT,
