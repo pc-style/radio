@@ -38,6 +38,17 @@ export interface PromptHistoryItem {
   lyriaPrompts: LyriaPrompt;
 }
 
+export interface SavedRadio {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
+  userPrompt: string;
+  referenceUrl?: string;
+  analysis?: SongAnalysis;
+  lyriaPrompts: LyriaPrompt;
+}
+
 export type AppView = 'setup' | 'dashboard';
 
 export type PlaybackState = 'stopped' | 'playing' | 'paused';

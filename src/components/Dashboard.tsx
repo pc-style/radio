@@ -11,17 +11,23 @@ import {
   WifiOff,
   Volume2,
   RefreshCw,
+  Library,
+  Save,
 } from 'lucide-react';
 import { LyriaSession } from '../lib/lyria';
 import { Slider } from './Slider';
 import { SettingsModal } from './SettingsModal';
 import { HistoryPanel } from './HistoryPanel';
+import { LibraryPanel } from './LibraryPanel';
+import { useMediaSession } from '../hooks/useMediaSession';
+import { useKeyboardControls } from '../hooks/useKeyboardControls';
 import type {
   SongAnalysis,
   LyriaPrompt,
   MusicGenerationConfig,
   PromptHistoryItem,
   PlaybackState,
+  SavedRadio,
 } from '../types';
 import { DEFAULT_CONFIG } from '../types';
 
@@ -32,8 +38,12 @@ interface DashboardProps {
   userPrompt?: string;
   apiKey: string;
   history: PromptHistoryItem[];
+  library: SavedRadio[];
   onHistoryAdd: (item: PromptHistoryItem) => void;
   onHistoryClear: () => void;
+  onLibrarySave: (radio: SavedRadio) => void;
+  onLibraryDelete: (id: string) => void;
+  onLibraryRename: (id: string, name: string) => void;
   onGoHome: () => void;
 }
 
@@ -46,8 +56,12 @@ export function Dashboard({
   userPrompt,
   apiKey,
   history,
+  library,
   onHistoryAdd,
   onHistoryClear,
+  onLibrarySave,
+  onLibraryDelete,
+  onLibraryRename,
   onGoHome,
 }: DashboardProps) {
   const [playbackState, setPlaybackState] = useState<PlaybackState>('stopped');
@@ -59,11 +73,16 @@ export function Dashboard({
   const [prompts, setPrompts] = useState(initialPrompt.weightedPrompts);
   const [showSettings, setShowSettings] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSessionActive, setIsSessionActive] = useState(false);
 
   const sessionRef = useRef<LyriaSession | null>(null);
   const hasAddedToHistory = useRef(false);
+
+  const isPlaying = playbackState === 'playing';
+  const isPaused = playbackState === 'paused';
+  const isConnecting = connectionState === 'connecting';
 
   const handleStateChange = useCallback((state: ConnectionState) => {
     setConnectionState(state);
@@ -114,21 +133,21 @@ export function Dashboard({
     }
   }, [apiKey, prompts, config, handleError, handleStateChange, userPrompt, referenceUrl, analysis, onHistoryAdd]);
 
-  const handlePlay = () => {
+  const handlePlay = useCallback(() => {
     if (!isSessionActive) {
       startSession();
     } else {
       sessionRef.current?.play();
     }
-  };
+  }, [isSessionActive, startSession]);
 
-  const handlePause = () => {
+  const handlePause = useCallback(() => {
     sessionRef.current?.pause();
-  };
+  }, []);
 
-  const handleStop = () => {
+  const handleStop = useCallback(() => {
     sessionRef.current?.stop();
-  };
+  }, []);
 
   const handleConfigChange = async (newConfig: MusicGenerationConfig, resetContext = false) => {
     setConfig(newConfig);
@@ -158,15 +177,63 @@ export function Dashboard({
     }
   };
 
+  const handleLibrarySelect = (item: SavedRadio) => {
+    setPrompts(item.lyriaPrompts.weightedPrompts);
+    setConfig({ ...DEFAULT_CONFIG, ...item.lyriaPrompts.config });
+    if (sessionRef.current && isSessionActive) {
+      sessionRef.current.close();
+      setIsSessionActive(false);
+    }
+  };
+
+  const handleSaveToLibrary = () => {
+    const name = userPrompt || analysis?.genre || 'Untitled Radio';
+    const radio: SavedRadio = {
+      id: crypto.randomUUID(),
+      name,
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      userPrompt: userPrompt || '',
+      referenceUrl,
+      analysis,
+      lyriaPrompts: { weightedPrompts: prompts, config },
+    };
+    onLibrarySave(radio);
+  };
+
+  const handleTogglePlayback = useCallback(() => {
+    if (isPlaying) {
+      handlePause();
+    } else {
+      handlePlay();
+    }
+  }, [isPlaying, handlePause, handlePlay]);
+
+  useMediaSession(
+    {
+      title: userPrompt || analysis?.genre || 'AI Radio',
+      artist: analysis?.genre,
+      album: 'Radio from Song',
+    },
+    {
+      onPlay: handlePlay,
+      onPause: handlePause,
+      onStop: handleStop,
+    },
+    isPlaying
+  );
+
+  useKeyboardControls({
+    onToggle: handleTogglePlayback,
+    onStop: handleStop,
+    enabled: !showSettings && !showHistory && !showLibrary,
+  });
+
   useEffect(() => {
     return () => {
       sessionRef.current?.close();
     };
   }, []);
-
-  const isPlaying = playbackState === 'playing';
-  const isPaused = playbackState === 'paused';
-  const isConnecting = connectionState === 'connecting';
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -201,6 +268,20 @@ export function Dashboard({
         </div>
 
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleSaveToLibrary}
+            className="p-2 rounded-lg hover:bg-slate-800 transition-colors text-slate-400 hover:text-white"
+            title="Save to Library"
+          >
+            <Save className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => setShowLibrary(true)}
+            className="p-2 rounded-lg hover:bg-slate-800 transition-colors text-slate-400 hover:text-white"
+            title="My Library"
+          >
+            <Library className="w-5 h-5" />
+          </button>
           <button
             onClick={() => setShowHistory(true)}
             className="p-2 rounded-lg hover:bg-slate-800 transition-colors text-slate-400 hover:text-white"
@@ -385,6 +466,15 @@ export function Dashboard({
         history={history}
         onSelect={handleHistorySelect}
         onClear={onHistoryClear}
+      />
+
+      <LibraryPanel
+        isOpen={showLibrary}
+        onClose={() => setShowLibrary(false)}
+        library={library}
+        onSelect={handleLibrarySelect}
+        onDelete={onLibraryDelete}
+        onRename={onLibraryRename}
       />
     </div>
   );
