@@ -53,6 +53,17 @@ export type AppView = 'setup' | 'dashboard';
 
 export type PlaybackState = 'stopped' | 'playing' | 'paused';
 
+export type EnergyLevel = 'very-calm' | 'calm' | 'medium' | 'high' | 'very-high' | 'aggressive';
+
+export const ENERGY_OPTIONS: { value: EnergyLevel; label: string; description: string }[] = [
+  { value: 'very-calm', label: 'Very Calm', description: 'Ambient, meditative' },
+  { value: 'calm', label: 'Calm', description: 'Relaxed, chill' },
+  { value: 'medium', label: 'Medium', description: 'Balanced energy' },
+  { value: 'high', label: 'High', description: 'Upbeat, energetic' },
+  { value: 'very-high', label: 'Very High', description: 'Intense, powerful' },
+  { value: 'aggressive', label: 'AGGRESSIVE++', description: 'Brutal, relentless' },
+];
+
 export const DEFAULT_CONFIG: MusicGenerationConfig = {
   bpm: 120,
   density: 0.5,

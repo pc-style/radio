@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
-import type { SongAnalysis, LyriaPrompt, MusicGenerationConfig } from '../types';
+import type { SongAnalysis, LyriaPrompt, MusicGenerationConfig, EnergyLevel } from '../types';
 
 let ai: GoogleGenAI | null = null;
 
@@ -144,9 +144,20 @@ const lyriaPromptSchema = {
 
 export async function generateLyriaPrompt(
   userPrompt: string,
-  analysis?: SongAnalysis
+  analysis?: SongAnalysis,
+  energy?: EnergyLevel,
+  bpm?: number
 ): Promise<LyriaPrompt> {
   const client = getGemini();
+
+  const energyDescriptions: Record<EnergyLevel, string> = {
+    'very-calm': 'very calm, ambient, meditative',
+    calm: 'calm, relaxed, chill',
+    medium: 'balanced, moderate energy',
+    high: 'high energy, upbeat, driving',
+    'very-high': 'very high energy, intense, powerful',
+    aggressive: 'extremely aggressive, brutal, relentless, chaotic',
+  };
 
   let contextPrompt = LYRIA_PROMPT_GENERATION + '\n\n';
 
@@ -166,7 +177,11 @@ export async function generateLyriaPrompt(
 `;
   }
 
-  contextPrompt += `## User's Request:
+  contextPrompt += `## User Settings:
+- Target BPM: ${bpm || 120}
+- Energy Level: ${energy ? energyDescriptions[energy] : 'medium'}
+
+## User's Request:
 ${userPrompt}
 
 Generate optimal Lyria prompts that capture this vision${analysis ? ', influenced by the reference song' : ''}.`;
@@ -184,13 +199,22 @@ Generate optimal Lyria prompts that capture this vision${analysis ? ', influence
   const text = response.text ?? '';
   const result = JSON.parse(text);
 
+  const densityFromEnergy: Record<EnergyLevel, number> = {
+    'very-calm': 0.2,
+    calm: 0.35,
+    medium: 0.5,
+    high: 0.65,
+    'very-high': 0.8,
+    aggressive: 0.95,
+  };
+
   const config: MusicGenerationConfig = {
-    bpm: Math.min(200, Math.max(60, result.suggestedBpm || 120)),
-    density: Math.min(1, Math.max(0, result.suggestedDensity ?? 0.5)),
+    bpm: bpm ? Math.min(200, Math.max(60, bpm)) : Math.min(200, Math.max(60, result.suggestedBpm || 120)),
+    density: energy ? densityFromEnergy[energy] : Math.min(1, Math.max(0, result.suggestedDensity ?? 0.5)),
     brightness: Math.min(1, Math.max(0, result.suggestedBrightness ?? 0.5)),
     temperature: 1.0,
     scale: result.suggestedScale || 'SCALE_UNSPECIFIED',
-    guidance: Math.min(6, Math.max(0, result.suggestedGuidance ?? 4.0)),
+    guidance: energy === 'aggressive' ? 5.5 : Math.min(6, Math.max(0, result.suggestedGuidance ?? 4.0)),
     muteBass: false,
     muteDrums: false,
     onlyBassAndDrums: false,
@@ -201,4 +225,69 @@ Generate optimal Lyria prompts that capture this vision${analysis ? ', influence
     weightedPrompts: result.weightedPrompts,
     config,
   };
+}
+
+const PROMPT_SUGGESTION_TEMPLATE = `You are helping a user create an AI music radio station. Based on the given context, suggest a creative 1-3 sentence description of the radio vibe they might want.
+
+Be creative and specific about:
+- Mood and atmosphere
+- Use cases (coding, working out, relaxing, driving, etc.)
+- Specific sounds or textures they might want
+
+Keep it natural and conversational. Output ONLY the suggestion text, no quotes or explanation.`;
+
+const promptSuggestionSchema = {
+  type: Type.OBJECT,
+  properties: {
+    suggestion: { type: Type.STRING, description: 'The suggested prompt text' },
+  },
+  required: ['suggestion'],
+};
+
+export async function generatePromptSuggestion(
+  analysis: SongAnalysis | null,
+  energy: EnergyLevel,
+  bpm: number
+): Promise<string> {
+  const client = getGemini();
+
+  const energyDescriptions: Record<EnergyLevel, string> = {
+    'very-calm': 'very calm and ambient',
+    calm: 'calm and relaxed',
+    medium: 'balanced and moderate energy',
+    high: 'high energy and upbeat',
+    'very-high': 'very high energy and intense',
+    aggressive: 'extremely aggressive, brutal, and relentless',
+  };
+
+  let context = PROMPT_SUGGESTION_TEMPLATE + '\n\n';
+
+  if (analysis) {
+    context += `Reference Song Analysis:
+- Genre: ${analysis.genre}
+- Mood: ${analysis.mood}
+- Style: ${analysis.style}
+- Descriptors: ${analysis.descriptors.join(', ')}
+
+`;
+  }
+
+  context += `User Settings:
+- Energy Level: ${energyDescriptions[energy]}
+- BPM: ${bpm}
+
+Generate a creative prompt suggestion that matches these settings${analysis ? ' and the reference song' : ''}.`;
+
+  const response = await client.models.generateContent({
+    model: 'gemini-3-flash-preview',
+    contents: [{ parts: [{ text: context }] }],
+    config: {
+      responseMimeType: 'application/json',
+      responseSchema: promptSuggestionSchema,
+    },
+  });
+
+  const text = response.text ?? '';
+  const result = JSON.parse(text);
+  return result.suggestion;
 }
