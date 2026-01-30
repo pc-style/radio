@@ -73,7 +73,7 @@ export async function analyzeSong(youtubeUrl: string): Promise<SongAnalysis> {
   const client = getGemini();
 
   const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3-flash-preview',
     contents: [
       {
         parts: [
@@ -178,7 +178,7 @@ ${userPrompt}
 Generate optimal Lyria prompts that capture this vision${analysis ? ', influenced by the reference song' : ''}.`;
 
   const response = await client.models.generateContent({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3-flash-preview',
     contents: [{ parts: [{ text: contextPrompt }] }],
     config: {
       responseMimeType: 'application/json',
